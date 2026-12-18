@@ -15,8 +15,9 @@ jobs:
 
       - name: Build macOS .app bundle
         run: |
-          mkdir -p HelloWorld.app/Contents/MacOS
+          mkdir -p HelloWorld.app/Contents/MacOS HelloWorld.app/Contents/Resources
           swiftc main.swift -o HelloWorld.app/Contents/MacOS/HelloWorld
+          cp AppIcon.icns HelloWorld.app/Contents/Resources/AppIcon.icns
           cat << 'EOF' > HelloWorld.app/Contents/Info.plist
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -24,6 +25,8 @@ jobs:
           <dict>
               <key>CFBundleExecutable</key>
               <string>HelloWorld</string>
+              <key>CFBundleIconFile</key>
+              <string>AppIcon</string>
               <key>CFBundleIdentifier</key>
               <string>com.example.HelloWorld</string>
               <key>CFBundleName</key>
