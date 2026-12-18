@@ -1,0 +1,46 @@
+name: Build HelloWorld macOS App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build macOS .app bundle
+        run: |
+          mkdir -p HelloWorld.app/Contents/MacOS
+          swiftc main.swift -o HelloWorld.app/Contents/MacOS/HelloWorld
+          cat << 'EOF' > HelloWorld.app/Contents/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleExecutable</key>
+              <string>HelloWorld</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.example.HelloWorld</string>
+              <key>CFBundleName</key>
+              <string>HelloWorld</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0</string>
+              <key>LSUIElement</key>
+              <true/>
+          </dict>
+          </plist>
+          EOF
+          zip -r HelloWorld-macOS.zip HelloWorld.app
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HelloWorld-macOS
+          path: HelloWorld-macOS.zip
