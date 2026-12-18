@@ -219,180 +219,62 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
     }
 }
 
-// MARK: - Main Window & App Delegate
+// MARK: - Menu Bar App Delegate
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var window: NSWindow!
+    private var statusItem: NSStatusItem!
     private let weatherService = WeatherService()
+    private var refreshTimer: Timer?
+    private var isLoading = false
 
-    private let weatherEmojiLabel = NSTextField(labelWithString: "🌤️")
-    private let tempLabel = NSTextField(labelWithString: "--°C")
-    private let cityLabel = NSTextField(labelWithString: "正在获取本机定位...")
-    private let conditionLabel = NSTextField(labelWithString: "正在查询当前城市天气信息")
-    private let detailsLabel = NSTextField(labelWithString: "")
-    private let footerLabel = NSTextField(labelWithString: "")
-    private let spinner = NSProgressIndicator()
-    private let refreshButton = NSButton(title: "刷新天气", target: nil, action: nil)
+    private let menu = NSMenu()
+    private let greetingItem = NSMenuItem(title: "hello world! 😄", action: nil, keyEquivalent: "")
+    private let summaryItem = NSMenuItem(title: "正在获取本机定位与天气...", action: nil, keyEquivalent: "")
+    private let rangeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let metricsItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let updatedItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private var refreshMenuItem: NSMenuItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        setupAppIcon()
-        setupMenu()
-        setupWindow()
+        setupStatusBar()
         loadWeather()
-    }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        return true
-    }
-
-    private func loadAppIconImage() -> NSImage? {
-        if let path = Bundle.main.path(forResource: "AppIcon", ofType: "icns") {
-            return NSImage(contentsOfFile: path)
-        }
-        if FileManager.default.fileExists(atPath: "AppIcon.png") {
-            return NSImage(contentsOfFile: "AppIcon.png")
-        }
-        return nil
-    }
-
-    private func setupAppIcon() {
-        if let icon = loadAppIconImage() {
-            NSApp.applicationIconImage = icon
+        // Automatically refresh weather every 30 minutes
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in
+            self?.loadWeather()
         }
     }
 
-    private func setupMenu() {
-        let mainMenu = NSMenu()
-        let appMenuItem = NSMenuItem()
-        mainMenu.addItem(appMenuItem)
+    private func setupStatusBar() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.button?.title = "🌤️ 定位中..."
 
-        let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "刷新天气", action: #selector(refreshClicked), keyEquivalent: "r")
-        appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "退出 HelloWorld", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        appMenuItem.submenu = appMenu
+        greetingItem.isEnabled = false
+        summaryItem.isEnabled = false
+        rangeItem.isEnabled = false
+        metricsItem.isEnabled = false
+        updatedItem.isEnabled = false
 
-        NSApp.mainMenu = mainMenu
-    }
+        rangeItem.isHidden = true
+        metricsItem.isHidden = true
+        updatedItem.isHidden = true
 
-    private func setupWindow() {
-        let rect = NSRect(x: 0, y: 0, width: 420, height: 330)
-        window = NSWindow(
-            contentRect: rect,
-            styleMask: [.titled, .closable, .miniaturizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "HelloWorld · 当前天气"
-        window.center()
+        refreshMenuItem = NSMenuItem(title: "刷新天气", action: #selector(refreshClicked), keyEquivalent: "r")
+        refreshMenuItem.target = self
 
-        let contentView = NSView(frame: rect)
-        window.contentView = contentView
+        let quitItem = NSMenuItem(title: "退出 HelloWorld", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
-        // Header: App Icon + Greeting
-        let headerStack = NSStackView()
-        headerStack.orientation = .horizontal
-        headerStack.alignment = .centerY
-        headerStack.spacing = 10
+        menu.addItem(greetingItem)
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(summaryItem)
+        menu.addItem(rangeItem)
+        menu.addItem(metricsItem)
+        menu.addItem(updatedItem)
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(refreshMenuItem)
+        menu.addItem(quitItem)
 
-        if let icon = loadAppIconImage() {
-            let iconView = NSImageView(image: icon)
-            iconView.imageScaling = .scaleProportionallyUpOrDown
-            iconView.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([
-                iconView.widthAnchor.constraint(equalToConstant: 36),
-                iconView.heightAnchor.constraint(equalToConstant: 36)
-            ])
-            headerStack.addArrangedSubview(iconView)
-        }
-
-        let greetingLabel = NSTextField(labelWithString: "hello world! 😄")
-        greetingLabel.font = NSFont.systemFont(ofSize: 16, weight: .semibold)
-        headerStack.addArrangedSubview(greetingLabel)
-
-        // Weather Card
-        let cardBox = NSBox()
-        cardBox.boxType = .custom
-        cardBox.cornerRadius = 14
-        cardBox.borderWidth = 1
-        cardBox.borderColor = NSColor.separatorColor.withAlphaComponent(0.35)
-        cardBox.fillColor = NSColor.controlBackgroundColor
-        cardBox.contentViewMargins = NSSize(width: 20, height: 18)
-
-        weatherEmojiLabel.font = NSFont.systemFont(ofSize: 48)
-        tempLabel.font = NSFont.systemFont(ofSize: 42, weight: .bold)
-
-        let topWeatherRow = NSStackView(views: [weatherEmojiLabel, tempLabel])
-        topWeatherRow.orientation = .horizontal
-        topWeatherRow.alignment = .centerY
-        topWeatherRow.spacing = 14
-
-        cityLabel.font = NSFont.systemFont(ofSize: 18, weight: .semibold)
-        cityLabel.alignment = .center
-
-        conditionLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .regular)
-        conditionLabel.textColor = .secondaryLabelColor
-        conditionLabel.alignment = .center
-        conditionLabel.lineBreakMode = .byWordWrapping
-        conditionLabel.maximumNumberOfLines = 3
-
-        detailsLabel.font = NSFont.systemFont(ofSize: 12.5, weight: .regular)
-        detailsLabel.textColor = .secondaryLabelColor
-        detailsLabel.alignment = .center
-        detailsLabel.lineBreakMode = .byWordWrapping
-        detailsLabel.maximumNumberOfLines = 2
-
-        spinner.style = .spinning
-        spinner.controlSize = .small
-        spinner.isDisplayedWhenStopped = false
-
-        let cardStack = NSStackView(views: [topWeatherRow, cityLabel, conditionLabel, detailsLabel, spinner])
-        cardStack.orientation = .vertical
-        cardStack.alignment = .centerX
-        cardStack.spacing = 8
-        cardStack.translatesAutoresizingMaskIntoConstraints = false
-
-        let cardContent = NSView()
-        cardContent.addSubview(cardStack)
-        NSLayoutConstraint.activate([
-            cardStack.topAnchor.constraint(equalTo: cardContent.topAnchor),
-            cardStack.bottomAnchor.constraint(equalTo: cardContent.bottomAnchor),
-            cardStack.leadingAnchor.constraint(equalTo: cardContent.leadingAnchor),
-            cardStack.trailingAnchor.constraint(equalTo: cardContent.trailingAnchor)
-        ])
-        cardBox.contentView = cardContent
-
-        // Footer: Update time + Refresh button
-        footerLabel.font = NSFont.systemFont(ofSize: 11.5)
-        footerLabel.textColor = .tertiaryLabelColor
-
-        refreshButton.bezelStyle = .rounded
-        refreshButton.target = self
-        refreshButton.action = #selector(refreshClicked)
-
-        let footerStack = NSStackView(views: [footerLabel, NSView(), refreshButton])
-        footerStack.orientation = .horizontal
-        footerStack.alignment = .centerY
-
-        // Main vertical stack
-        let mainStack = NSStackView(views: [headerStack, cardBox, footerStack])
-        mainStack.orientation = .vertical
-        mainStack.alignment = .leading
-        mainStack.spacing = 16
-        mainStack.translatesAutoresizingMaskIntoConstraints = false
-
-        contentView.addSubview(mainStack)
-        NSLayoutConstraint.activate([
-            mainStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
-            mainStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -18),
-            mainStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 22),
-            mainStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -22),
-            cardBox.widthAnchor.constraint(equalTo: mainStack.widthAnchor),
-            footerStack.widthAnchor.constraint(equalTo: mainStack.widthAnchor)
-        ])
-
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        statusItem.menu = menu
     }
 
     @objc private func refreshClicked() {
@@ -400,53 +282,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func loadWeather() {
-        refreshButton.isEnabled = false
-        spinner.startAnimation(nil)
-        cityLabel.stringValue = "正在获取本机定位..."
-        conditionLabel.stringValue = "正在查询当前城市天气信息"
-        detailsLabel.stringValue = ""
+        guard !isLoading else { return }
+        isLoading = true
+        refreshMenuItem.isEnabled = false
+        if statusItem.button?.title.contains("°C") != true {
+            statusItem.button?.title = "🌤️ 定位中..."
+        }
+        summaryItem.title = "正在刷新当前城市天气..."
 
         weatherService.fetchCurrentCityWeather { [weak self] result in
             guard let self = self else { return }
-            self.spinner.stopAnimation(nil)
-            self.refreshButton.isEnabled = true
+            self.isLoading = false
+            self.refreshMenuItem.isEnabled = true
 
             switch result {
             case .success(let (location, weather)):
                 let cond = weather.condition
-                self.weatherEmojiLabel.stringValue = cond.emoji
-                self.tempLabel.stringValue = String(format: "%.0f°C", weather.temperature)
-                self.cityLabel.stringValue = "\(location.city) · \(cond.text)"
+                let tempText = String(format: "%.0f°C", weather.temperature)
 
-                var parts: [String] = [
-                    String(format: "体感 %.0f°C", weather.apparentTemperature),
-                    "湿度 \(weather.humidity)%",
-                    String(format: "风速 %.1f km/h", weather.windSpeed)
-                ]
+                // Menu bar display: weather emoji + city + temperature
+                self.statusItem.button?.title = "\(cond.emoji) \(location.city) \(tempText)"
+                self.statusItem.button?.toolTip = "\(location.city) · \(cond.text) \(tempText)"
+
+                // Dropdown menu details
+                self.summaryItem.title = "\(cond.emoji) \(location.city) · \(cond.text)  \(tempText)"
+
                 if let maxT = weather.maxTemp, let minT = weather.minTemp {
-                    parts.insert(String(format: "今日 %.0f° ~ %.0f°C", minT, maxT), at: 0)
+                    self.rangeItem.title = String(format: "今日 %.0f° ~ %.0f°C  |  体感 %.0f°C", minT, maxT, weather.apparentTemperature)
+                } else {
+                    self.rangeItem.title = String(format: "体感温度 %.0f°C", weather.apparentTemperature)
                 }
-                self.conditionLabel.stringValue = parts.prefix(2).joined(separator: "  |  ")
-                self.detailsLabel.stringValue = parts.dropFirst(2).joined(separator: "  |  ")
+                self.rangeItem.isHidden = false
+
+                self.metricsItem.title = String(format: "湿度 %d%%  |  风速 %.1f km/h", weather.humidity, weather.windSpeed)
+                self.metricsItem.isHidden = false
 
                 let formatter = DateFormatter()
                 formatter.dateFormat = "HH:mm:ss"
-                self.footerLabel.stringValue = "本机定位 · 更新于 \(formatter.string(from: Date()))"
+                self.updatedItem.title = "本机定位 · 更新于 \(formatter.string(from: Date()))"
+                self.updatedItem.isHidden = false
 
             case .failure(let error):
-                self.weatherEmojiLabel.stringValue = "⚠️"
-                self.tempLabel.stringValue = "--°C"
-                self.cityLabel.stringValue = "获取天气失败"
-                self.conditionLabel.stringValue = error.localizedDescription
-                self.detailsLabel.stringValue = "确认权限与网络后可点击右下角「刷新天气」重试"
-                self.footerLabel.stringValue = ""
+                self.statusItem.button?.title = "⚠️ 天气"
+                self.statusItem.button?.toolTip = error.localizedDescription
+                self.summaryItem.title = "⚠️ \(error.localizedDescription)"
+                self.rangeItem.isHidden = true
+                self.metricsItem.isHidden = true
+                self.updatedItem.isHidden = true
             }
         }
     }
 }
 
 let app = NSApplication.shared
-app.setActivationPolicy(.regular)
+app.setActivationPolicy(.accessory)
 let delegate = AppDelegate()
 app.delegate = delegate
 app.run()

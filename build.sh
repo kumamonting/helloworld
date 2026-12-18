@@ -29,6 +29,8 @@ cat << 'EOF' > "${APP_BUNDLE}/Contents/Info.plist"
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
     <string>1.0</string>
+    <key>LSUIElement</key>
+    <true/>
     <key>NSLocationUsageDescription</key>
     <string>用于获取当前所在城市以显示实时天气信息</string>
     <key>NSLocationWhenInUseUsageDescription</key>
