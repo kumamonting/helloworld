@@ -37,7 +37,10 @@ jobs:
           </dict>
           </plist>
           EOF
-          zip -r HelloWorld-macOS.zip HelloWorld.app
+          chmod +x HelloWorld.app/Contents/MacOS/HelloWorld
+          codesign --force --deep --sign - HelloWorld.app
+          codesign --verify --verbose=2 HelloWorld.app
+          ditto -c -k --keepParent HelloWorld.app HelloWorld-macOS.zip
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
