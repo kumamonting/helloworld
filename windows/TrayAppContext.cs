@@ -16,6 +16,9 @@ internal sealed class TrayAppContext : ApplicationContext
     private readonly ToolStripMenuItem _refreshItem;
     private readonly System.Windows.Forms.Timer _refreshTimer;
 
+    private static readonly int NormalRefreshMs = (int)TimeSpan.FromMinutes(30).TotalMilliseconds;
+    private static readonly int RetryRefreshMs = (int)TimeSpan.FromSeconds(20).TotalMilliseconds;
+
     private Icon? _currentIcon;
     private bool _isLoading;
     private bool _hasTemperature;
@@ -136,6 +139,9 @@ internal sealed class TrayAppContext : ApplicationContext
 
             _updatedItem.Text = $"{location.Source} · 更新于 {DateTime.Now:HH:mm:ss}";
             _updatedItem.Visible = true;
+
+            // If reverse geocoding temporarily fell back to raw coordinates (e.g. right after reboot), retry soon
+            _refreshTimer.Interval = LooksLikeCoordinates(location.City) ? RetryRefreshMs : NormalRefreshMs;
         }
         catch (Exception ex)
         {
@@ -145,12 +151,21 @@ internal sealed class TrayAppContext : ApplicationContext
             _rangeItem.Visible = false;
             _metricsItem.Visible = false;
             _updatedItem.Visible = false;
+            _refreshTimer.Interval = RetryRefreshMs;
         }
         finally
         {
             _isLoading = false;
             _refreshItem.Enabled = true;
         }
+    }
+
+    private static bool LooksLikeCoordinates(string text)
+    {
+        var parts = text.Split(',');
+        return parts.Length == 2 &&
+               double.TryParse(parts[0].Trim(), out _) &&
+               double.TryParse(parts[1].Trim(), out _);
     }
 
     private void SetTrayText(string text)

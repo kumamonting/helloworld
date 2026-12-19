@@ -134,3 +134,18 @@ internal sealed class IpWhoIsResponse
     [JsonPropertyName("longitude")]
     public double Longitude { get; set; }
 }
+
+internal sealed class BigDataCloudResponse
+{
+    [JsonPropertyName("city")]
+    public string? City { get; set; }
+
+    [JsonPropertyName("locality")]
+    public string? Locality { get; set; }
+
+    [JsonPropertyName("principalSubdivision")]
+    public string? PrincipalSubdivision { get; set; }
+
+    [JsonPropertyName("countryName")]
+    public string? CountryName { get; set; }
+}

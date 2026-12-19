@@ -106,6 +106,7 @@ internal sealed class WeatherService
 
     private static async Task<string> ReverseGeocodeAsync(double lat, double lon, CancellationToken cancellationToken)
     {
+        // Primary: OpenStreetMap Nominatim (respects 1 req/sec policy between zoom levels)
         try
         {
             var addr = await FetchNominatimAddressAsync(lat, lon, 8, cancellationToken).ConfigureAwait(false);
@@ -120,6 +121,7 @@ internal sealed class WeatherService
                     {
                         foreach (int zoom in new[] { 7, 6 })
                         {
+                            await Task.Delay(1100, cancellationToken).ConfigureAwait(false);
                             var parentAddr = await FetchNominatimAddressAsync(lat, lon, zoom, cancellationToken)
                                 .ConfigureAwait(false);
                             string? parentCity = ExtractParentCityFromAddress(parentAddr, formatted);
@@ -136,7 +138,45 @@ internal sealed class WeatherService
         }
         catch
         {
-            // Fallback to coordinates if reverse geocoding fails
+            // Fall through to secondary reverse geocoder
+        }
+
+        // Secondary: BigDataCloud free reverse geocoder (no strict 1 req/sec limit, great right after boot)
+        try
+        {
+            string url = string.Format(
+                CultureInfo.InvariantCulture,
+                "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={0}&longitude={1}&localityLanguage=zh",
+                lat,
+                lon);
+
+            var response = await Http.GetFromJsonAsync<BigDataCloudResponse>(url, cancellationToken).ConfigureAwait(false);
+            if (response is not null)
+            {
+                string? city = FirstNonEmpty(response.City, response.PrincipalSubdivision, response.CountryName);
+                string? locality = FirstNonEmpty(response.Locality);
+
+                if (!string.IsNullOrWhiteSpace(city) &&
+                    IsDistrictName(locality) &&
+                    !city.Contains(locality!, StringComparison.Ordinal))
+                {
+                    return $"{city}{locality}";
+                }
+
+                if (!string.IsNullOrWhiteSpace(city))
+                {
+                    return city;
+                }
+
+                if (!string.IsNullOrWhiteSpace(locality))
+                {
+                    return locality;
+                }
+            }
+        }
+        catch
+        {
+            // Fallback to coordinates if both reverse geocoders fail
         }
 
         return string.Format(CultureInfo.InvariantCulture, "{0:F2}, {1:F2}", lat, lon);
@@ -221,7 +261,8 @@ internal sealed class WeatherService
     }
 
     private static bool IsDistrictName(string? name) =>
-        !string.IsNullOrWhiteSpace(name) && name.EndsWith("区", StringComparison.Ordinal);
+        !string.IsNullOrWhiteSpace(name) &&
+        (name.EndsWith("区", StringComparison.Ordinal) || name.EndsWith("區", StringComparison.Ordinal));
 
     private static string? ResolveParentCity(NominatimAddress addr)
     {
