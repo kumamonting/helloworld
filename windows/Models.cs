@@ -109,6 +109,9 @@ internal sealed class NominatimAddress
 
     [JsonPropertyName("country")]
     public string? Country { get; set; }
+
+    [JsonPropertyName("ISO3166-2-lvl4")]
+    public string? Iso3166Lvl4 { get; set; }
 }
 
 internal sealed class IpWhoIsResponse

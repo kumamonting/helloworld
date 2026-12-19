@@ -74,6 +74,24 @@ internal sealed class WeatherService
                     city = await ReverseGeocodeAsync(ipInfo.Latitude, ipInfo.Longitude, cancellationToken)
                         .ConfigureAwait(false);
                 }
+                else if (IsDistrictName(city))
+                {
+                    if (!string.IsNullOrWhiteSpace(ipInfo.Region) &&
+                        ipInfo.Region.EndsWith("市", StringComparison.Ordinal) &&
+                        !city.StartsWith(ipInfo.Region.Trim(), StringComparison.Ordinal))
+                    {
+                        city = $"{ipInfo.Region.Trim()}{city}";
+                    }
+                    else
+                    {
+                        string geocoded = await ReverseGeocodeAsync(ipInfo.Latitude, ipInfo.Longitude, cancellationToken)
+                            .ConfigureAwait(false);
+                        if (!geocoded.Contains(','))
+                        {
+                            city = geocoded;
+                        }
+                    }
+                }
 
                 return new LocationInfo(city, ipInfo.Latitude, ipInfo.Longitude, "网络定位");
             }
@@ -92,27 +110,19 @@ internal sealed class WeatherService
         {
             string url = string.Format(
                 CultureInfo.InvariantCulture,
-                "https://nominatim.openstreetmap.org/reverse?format=json&lat={0}&lon={1}&zoom=10&accept-language=zh-CN",
+                "https://nominatim.openstreetmap.org/reverse?format=json&lat={0}&lon={1}&zoom=8&accept-language=zh-CN",
                 lat,
                 lon);
 
             var response = await Http.GetFromJsonAsync<NominatimResponse>(url, cancellationToken).ConfigureAwait(false);
             var addr = response?.Address;
-            string? city = FirstNonEmpty(
-                addr?.City,
-                addr?.Town,
-                addr?.Municipality,
-                addr?.Village,
-                addr?.Suburb,
-                addr?.County,
-                addr?.StateDistrict,
-                addr?.State,
-                addr?.Region,
-                addr?.Country);
-
-            if (!string.IsNullOrWhiteSpace(city))
+            if (addr is not null)
             {
-                return city;
+                string? formatted = FormatLocationName(addr);
+                if (!string.IsNullOrWhiteSpace(formatted))
+                {
+                    return formatted;
+                }
             }
         }
         catch
@@ -121,6 +131,74 @@ internal sealed class WeatherService
         }
 
         return string.Format(CultureInfo.InvariantCulture, "{0:F2}, {1:F2}", lat, lon);
+    }
+
+    private static string? FormatLocationName(NominatimAddress addr)
+    {
+        string? primary = FirstNonEmpty(
+            addr.City,
+            addr.Town,
+            addr.Municipality,
+            addr.County,
+            addr.StateDistrict,
+            addr.Village,
+            addr.Suburb,
+            addr.State,
+            addr.Region,
+            addr.Country);
+
+        if (string.IsNullOrWhiteSpace(primary))
+        {
+            return null;
+        }
+
+        string? district = FirstNonEmpty(addr.County, addr.StateDistrict, addr.Suburb);
+
+        // Case 1: zoom=8 returned city = "深圳市", county = "南山区"
+        if (!IsDistrictName(primary) &&
+            IsDistrictName(district) &&
+            !primary.Contains(district!, StringComparison.Ordinal))
+        {
+            return $"{primary}{district}";
+        }
+
+        // Case 2: Nominatim returned district as "city" (e.g. "浦东新区", "朝阳区")
+        if (IsDistrictName(primary))
+        {
+            string? parentCity = ResolveParentCity(addr);
+            if (!string.IsNullOrWhiteSpace(parentCity) &&
+                !primary.StartsWith(parentCity, StringComparison.Ordinal))
+            {
+                return $"{parentCity}{primary}";
+            }
+        }
+
+        return primary;
+    }
+
+    private static bool IsDistrictName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.EndsWith("区", StringComparison.Ordinal);
+
+    private static string? ResolveParentCity(NominatimAddress addr)
+    {
+        if (!string.IsNullOrWhiteSpace(addr.State) && addr.State.EndsWith("市", StringComparison.Ordinal))
+        {
+            return addr.State.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(addr.Municipality))
+        {
+            return addr.Municipality.Trim();
+        }
+
+        return addr.Iso3166Lvl4 switch
+        {
+            "CN-BJ" => "北京市",
+            "CN-SH" => "上海市",
+            "CN-TJ" => "天津市",
+            "CN-CQ" => "重庆市",
+            _ => null
+        };
     }
 
     private static string? FirstNonEmpty(params string?[] values)
