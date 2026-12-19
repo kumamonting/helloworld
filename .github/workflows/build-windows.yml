@@ -9,6 +9,9 @@ on:
       - '.github/workflows/build-windows.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -73,3 +76,13 @@ jobs:
         with:
           name: HelloWorld-Windows-Portable
           path: windows/output/HelloWorld-Windows-Portable.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: HelloWorld Windows 11 (Latest)
+          body: 自动构建的 Windows 11 任务栏常驻天气应用安装包（`HelloWorld-Windows-Setup.exe`）与便携版（`HelloWorld-Windows-Portable.zip`）。
+          files: |
+            windows/output/HelloWorld-Windows-Setup.exe
+            windows/output/HelloWorld-Windows-Portable.zip
