@@ -1,4 +1,9 @@
 HelloWorld
 HelloWorld.app/
 HelloWorld-macOS.zip
+windows/bin/
+windows/obj/
+windows/publish/
+windows/output/
+windows/AppIcon.ico
 .DS_Store

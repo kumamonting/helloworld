@@ -30,3 +30,13 @@ open HelloWorld.app
 - `build.sh`：本机一键编译、打包 `HelloWorld.app` 并执行本地签名的脚本
 - `AppIcon.icns` / `AppIcon.png`：应用图标资源
 - `.github/workflows/build.yml`：可选的手动 CI 打包工作流
+- `windows/`：Windows 11 任务栏常驻版源码（.NET 8 WinForms）及 Inno Setup 安装包配置
+- `.github/workflows/build-windows.yml`：Windows 11 自动编译与安装包构建工作流
+
+## Windows 11 版本
+
+`windows/` 目录提供了与 macOS 版功能相当的 Windows 11 任务栏托盘常驻天气应用：
+
+- **常驻任务栏托盘**：使用系统托盘图标动态显示当前温度徽章，悬停查看城市、天气与温度；左键/右键点击弹出与 macOS 版一致的菜单（`hello world! 😄`、天气详情、今日高低温、体感温度、湿度、风速、定位来源与更新时间、刷新天气、退出）。
+- **双模式定位**：优先调用 Windows 11 原生 `Geolocator` 定位服务 + OpenStreetMap Nominatim 中文反地理编码；若系统未开启定位或无定位硬件，自动回退到 IP 定位（`ipwho.is`）。
+- **自动打包安装包**：推送 `windows/` 或工作流变更后，`.github/workflows/build-windows.yml` 会在 `windows-latest` 上编译独立单文件 `HelloWorld.exe` 并通过 Inno Setup 生成免管理员权限的安装包 `HelloWorld-Windows-Setup.exe`（以及便携版 `HelloWorld-Windows-Portable.zip`）。

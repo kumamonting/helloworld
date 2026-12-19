@@ -1,0 +1,75 @@
+name: Build HelloWorld Windows 11 App
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'windows/**'
+      - 'AppIcon.png'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Generate AppIcon.ico from AppIcon.png
+        shell: bash
+        run: |
+          python -m pip install --quiet pillow
+          python - << 'EOF'
+          from PIL import Image
+          img = Image.open("AppIcon.png").convert("RGBA")
+          sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+          img.save("windows/AppIcon.ico", format="ICO", sizes=sizes)
+          EOF
+
+      - name: Publish self-contained single-file EXE
+        run: |
+          dotnet publish windows/HelloWorld.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o windows/publish
+
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $defaultPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultPath) {
+              $isccPath = $defaultPath
+            } else {
+              choco install innosetup -y --no-progress
+              $isccPath = $defaultPath
+            }
+          } else {
+            $isccPath = $iscc.Source
+          }
+          & $isccPath windows/installer.iss
+          Compress-Archive -Path windows/publish/HelloWorld.exe -DestinationPath windows/output/HelloWorld-Windows-Portable.zip -Force
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HelloWorld-Windows-Setup
+          path: windows/output/HelloWorld-Windows-Setup.exe
+
+      - name: Upload Windows Portable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HelloWorld-Windows-Portable
+          path: windows/output/HelloWorld-Windows-Portable.zip
