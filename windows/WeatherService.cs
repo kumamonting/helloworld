@@ -108,19 +108,28 @@ internal sealed class WeatherService
     {
         try
         {
-            string url = string.Format(
-                CultureInfo.InvariantCulture,
-                "https://nominatim.openstreetmap.org/reverse?format=json&lat={0}&lon={1}&zoom=8&accept-language=zh-CN",
-                lat,
-                lon);
-
-            var response = await Http.GetFromJsonAsync<NominatimResponse>(url, cancellationToken).ConfigureAwait(false);
-            var addr = response?.Address;
+            var addr = await FetchNominatimAddressAsync(lat, lon, 8, cancellationToken).ConfigureAwait(false);
             if (addr is not null)
             {
                 string? formatted = FormatLocationName(addr);
                 if (!string.IsNullOrWhiteSpace(formatted))
                 {
+                    if (IsDistrictName(formatted) &&
+                        !formatted.Contains("市", StringComparison.Ordinal) &&
+                        ResolveParentCity(addr) is null)
+                    {
+                        foreach (int zoom in new[] { 7, 6 })
+                        {
+                            var parentAddr = await FetchNominatimAddressAsync(lat, lon, zoom, cancellationToken)
+                                .ConfigureAwait(false);
+                            string? parentCity = ExtractParentCityFromAddress(parentAddr, formatted);
+                            if (!string.IsNullOrWhiteSpace(parentCity))
+                            {
+                                return $"{parentCity}{formatted}";
+                            }
+                        }
+                    }
+
                     return formatted;
                 }
             }
@@ -131,6 +140,41 @@ internal sealed class WeatherService
         }
 
         return string.Format(CultureInfo.InvariantCulture, "{0:F2}, {1:F2}", lat, lon);
+    }
+
+    private static async Task<NominatimAddress?> FetchNominatimAddressAsync(
+        double lat,
+        double lon,
+        int zoom,
+        CancellationToken cancellationToken)
+    {
+        string url = string.Format(
+            CultureInfo.InvariantCulture,
+            "https://nominatim.openstreetmap.org/reverse?format=json&lat={0}&lon={1}&zoom={2}&accept-language=zh-CN",
+            lat,
+            lon,
+            zoom);
+
+        var response = await Http.GetFromJsonAsync<NominatimResponse>(url, cancellationToken).ConfigureAwait(false);
+        return response?.Address;
+    }
+
+    private static string? ExtractParentCityFromAddress(NominatimAddress? addr, string districtName)
+    {
+        if (addr is null)
+        {
+            return null;
+        }
+
+        string? candidate = FirstNonEmpty(addr.City, addr.Municipality, addr.Town);
+        if (!string.IsNullOrWhiteSpace(candidate) &&
+            !IsDistrictName(candidate) &&
+            !districtName.StartsWith(candidate, StringComparison.Ordinal))
+        {
+            return candidate;
+        }
+
+        return ResolveParentCity(addr);
     }
 
     private static string? FormatLocationName(NominatimAddress addr)
