@@ -86,8 +86,20 @@ internal sealed class NominatimAddress
     [JsonPropertyName("town")]
     public string? Town { get; set; }
 
+    [JsonPropertyName("municipality")]
+    public string? Municipality { get; set; }
+
+    [JsonPropertyName("village")]
+    public string? Village { get; set; }
+
+    [JsonPropertyName("suburb")]
+    public string? Suburb { get; set; }
+
     [JsonPropertyName("county")]
     public string? County { get; set; }
+
+    [JsonPropertyName("state_district")]
+    public string? StateDistrict { get; set; }
 
     [JsonPropertyName("state")]
     public string? State { get; set; }

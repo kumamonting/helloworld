@@ -68,10 +68,12 @@ internal sealed class WeatherService
 
             if (ipInfo is { Success: true })
             {
-                string city = !string.IsNullOrWhiteSpace(ipInfo.City) ? ipInfo.City
-                    : !string.IsNullOrWhiteSpace(ipInfo.Region) ? ipInfo.Region
-                    : !string.IsNullOrWhiteSpace(ipInfo.Country) ? ipInfo.Country
-                    : $"{ipInfo.Latitude:F2}, {ipInfo.Longitude:F2}";
+                string? city = FirstNonEmpty(ipInfo.City, ipInfo.Region, ipInfo.Country);
+                if (string.IsNullOrWhiteSpace(city))
+                {
+                    city = await ReverseGeocodeAsync(ipInfo.Latitude, ipInfo.Longitude, cancellationToken)
+                        .ConfigureAwait(false);
+                }
 
                 return new LocationInfo(city, ipInfo.Latitude, ipInfo.Longitude, "网络定位");
             }
@@ -96,12 +98,17 @@ internal sealed class WeatherService
 
             var response = await Http.GetFromJsonAsync<NominatimResponse>(url, cancellationToken).ConfigureAwait(false);
             var addr = response?.Address;
-            string? city = addr?.City
-                ?? addr?.Town
-                ?? addr?.County
-                ?? addr?.State
-                ?? addr?.Region
-                ?? addr?.Country;
+            string? city = FirstNonEmpty(
+                addr?.City,
+                addr?.Town,
+                addr?.Municipality,
+                addr?.Village,
+                addr?.Suburb,
+                addr?.County,
+                addr?.StateDistrict,
+                addr?.State,
+                addr?.Region,
+                addr?.Country);
 
             if (!string.IsNullOrWhiteSpace(city))
             {
@@ -114,6 +121,19 @@ internal sealed class WeatherService
         }
 
         return string.Format(CultureInfo.InvariantCulture, "{0:F2}, {1:F2}", lat, lon);
+    }
+
+    private static string? FirstNonEmpty(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return null;
     }
 
     private static async Task<WeatherInfo> FetchWeatherAsync(LocationInfo location, CancellationToken cancellationToken)
