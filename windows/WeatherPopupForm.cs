@@ -221,11 +221,11 @@ internal sealed class WeatherPopupForm : Form
             y += 22;
         }
 
-        // Action rows
-        _refreshRect = new Rectangle(8, y, PopupWidth - 16, 30);
-        y += 32;
-        _quitRect = new Rectangle(8, y, PopupWidth - 16, 30);
-        y += 30 + VerticalPadding - 4;
+        // Action rows (aligned flush and spaced consistently with weather lines above)
+        _refreshRect = new Rectangle(HorizontalPadding, y, PopupWidth - HorizontalPadding * 2, 26);
+        y += 26;
+        _quitRect = new Rectangle(HorizontalPadding, y, PopupWidth - HorizontalPadding * 2, 26);
+        y += 26 + VerticalPadding - 4;
 
         Size = new Size(PopupWidth, y);
     }
@@ -343,7 +343,7 @@ internal sealed class WeatherPopupForm : Form
         DrawActionRow(
             g,
             _quitRect,
-            "退出 HelloWorld",
+            "退出",
             _hoveredAction == 1,
             palette.PrimaryText,
             palette.HoverBg);
@@ -417,14 +417,14 @@ internal sealed class WeatherPopupForm : Form
     {
         if (hovered)
         {
-            using var path = CreateRoundedRect(rect, 6);
+            using var path = CreateRoundedRect(rect, 5);
             using var hoverBrush = new SolidBrush(hoverBg);
             g.FillPath(hoverBrush, path);
         }
 
         using var textBrush = new SolidBrush(textColor);
         var format = new StringFormat { LineAlignment = StringAlignment.Center };
-        var textRect = new RectangleF(rect.X + 10, rect.Y, rect.Width - 20, rect.Height);
+        var textRect = new RectangleF(rect.X, rect.Y, rect.Width, rect.Height);
         g.DrawString(text, _actionFont, textBrush, textRect, format);
     }
 
@@ -683,7 +683,7 @@ internal sealed class WeatherPopupForm : Form
 
     private static Font CreateArtisticTitleFont()
     {
-        string[] candidates = ["Segoe Script", "Lucida Handwriting", "Georgia"];
+        string[] candidates = ["Segoe Print", "Segoe Script", "Georgia"];
         foreach (var familyName in candidates)
         {
             try
