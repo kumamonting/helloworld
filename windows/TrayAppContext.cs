@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Runtime.InteropServices;
 
 namespace HelloWorld;
 
@@ -7,13 +6,7 @@ internal sealed class TrayAppContext : ApplicationContext
 {
     private readonly WeatherService _weatherService = new();
     private readonly NotifyIcon _notifyIcon;
-    private readonly ContextMenuStrip _menu;
-    private readonly ToolStripMenuItem _greetingItem;
-    private readonly ToolStripMenuItem _summaryItem;
-    private readonly ToolStripMenuItem _rangeItem;
-    private readonly ToolStripMenuItem _metricsItem;
-    private readonly ToolStripMenuItem _updatedItem;
-    private readonly ToolStripMenuItem _refreshItem;
+    private readonly WeatherPopupForm _popup;
     private readonly System.Windows.Forms.Timer _refreshTimer;
 
     private static readonly int NormalRefreshMs = (int)TimeSpan.FromMinutes(30).TotalMilliseconds;
@@ -25,30 +18,9 @@ internal sealed class TrayAppContext : ApplicationContext
 
     public TrayAppContext()
     {
-        _menu = new ContextMenuStrip
-        {
-            Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular),
-            ShowImageMargin = false
-        };
-
-        _greetingItem = new ToolStripMenuItem("hello world! 😄") { Enabled = false };
-        _summaryItem = new ToolStripMenuItem("正在获取本机定位与天气...") { Enabled = false };
-        _rangeItem = new ToolStripMenuItem(string.Empty) { Enabled = false, Visible = false };
-        _metricsItem = new ToolStripMenuItem(string.Empty) { Enabled = false, Visible = false };
-        _updatedItem = new ToolStripMenuItem(string.Empty) { Enabled = false, Visible = false };
-
-        _refreshItem = new ToolStripMenuItem("刷新天气", null, async (_, _) => await LoadWeatherAsync());
-        var quitItem = new ToolStripMenuItem("退出 HelloWorld", null, (_, _) => ExitThread());
-
-        _menu.Items.Add(_greetingItem);
-        _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(_summaryItem);
-        _menu.Items.Add(_rangeItem);
-        _menu.Items.Add(_metricsItem);
-        _menu.Items.Add(_updatedItem);
-        _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(_refreshItem);
-        _menu.Items.Add(quitItem);
+        _popup = new WeatherPopupForm();
+        _popup.RefreshRequested += async () => await LoadWeatherAsync();
+        _popup.QuitRequested += ExitThread;
 
         _currentIcon = IconRenderer.CreateBadgeIcon("..", Color.FromArgb(56, 189, 248), Color.White);
 
@@ -56,40 +28,34 @@ internal sealed class TrayAppContext : ApplicationContext
         {
             Icon = _currentIcon,
             Text = "🌤️ 定位中...",
-            ContextMenuStrip = _menu,
             Visible = true
         };
 
         _notifyIcon.MouseClick += (_, e) =>
         {
-            if (e.Button == MouseButtons.Left)
+            if (e.Button == MouseButtons.Left || e.Button == MouseButtons.Right)
             {
-                ShowMenuAtCursor();
+                if (_popup.Visible)
+                {
+                    _popup.HidePopup();
+                }
+                else
+                {
+                    _popup.ShowNearCursor();
+                }
             }
         };
 
         // Automatically refresh weather every 30 minutes (matching macOS version)
         _refreshTimer = new System.Windows.Forms.Timer
         {
-            Interval = (int)TimeSpan.FromMinutes(30).TotalMilliseconds
+            Interval = NormalRefreshMs
         };
         _refreshTimer.Tick += async (_, _) => await LoadWeatherAsync();
         _refreshTimer.Start();
 
         // Kick off initial load on the UI synchronization context
         _ = LoadWeatherAsync();
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-    private void ShowMenuAtCursor()
-    {
-        if (_menu.Handle != IntPtr.Zero)
-        {
-            SetForegroundWindow(_menu.Handle);
-        }
-        _menu.Show(Cursor.Position);
     }
 
     private async Task LoadWeatherAsync()
@@ -100,18 +66,17 @@ internal sealed class TrayAppContext : ApplicationContext
         }
 
         _isLoading = true;
-        _refreshItem.Enabled = false;
         if (!_hasTemperature)
         {
             SetTrayText("🌤️ 定位中...");
             SetTrayIcon(IconRenderer.CreateBadgeIcon("..", Color.FromArgb(56, 189, 248), Color.White));
         }
-        _summaryItem.Text = "正在刷新当前城市天气...";
+        _popup.SetLoadingState(_hasTemperature);
 
         try
         {
             var (location, weather) = await _weatherService.FetchCurrentCityWeatherAsync();
-            var (emoji, condText) = weather.Condition;
+            var (_, condText) = weather.Condition;
             string tempText = $"{weather.Temperature:0}°C";
             string shortTemp = $"{weather.Temperature:0}°";
 
@@ -122,23 +87,7 @@ internal sealed class TrayAppContext : ApplicationContext
                 IconRenderer.GetWeatherAccentColor(weather.WeatherCode),
                 Color.White));
 
-            _summaryItem.Text = $"{emoji} {location.City} · {condText}  {tempText}";
-
-            if (weather.MaxTemp is double maxT && weather.MinTemp is double minT)
-            {
-                _rangeItem.Text = $"今日 {minT:0}° ~ {maxT:0}°C  |  体感 {weather.ApparentTemperature:0}°C";
-            }
-            else
-            {
-                _rangeItem.Text = $"体感温度 {weather.ApparentTemperature:0}°C";
-            }
-            _rangeItem.Visible = true;
-
-            _metricsItem.Text = $"湿度 {weather.Humidity}%  |  风速 {weather.WindSpeed:F1} km/h";
-            _metricsItem.Visible = true;
-
-            _updatedItem.Text = $"{location.Source} · 更新于 {DateTime.Now:HH:mm:ss}";
-            _updatedItem.Visible = true;
+            _popup.SetWeather(location, weather);
 
             // If reverse geocoding temporarily fell back to raw coordinates (e.g. right after reboot), retry soon
             _refreshTimer.Interval = LooksLikeCoordinates(location.City) ? RetryRefreshMs : NormalRefreshMs;
@@ -147,16 +96,12 @@ internal sealed class TrayAppContext : ApplicationContext
         {
             SetTrayText($"天气获取失败：{ex.Message}");
             SetTrayIcon(IconRenderer.CreateBadgeIcon("!", Color.FromArgb(239, 68, 68), Color.White));
-            _summaryItem.Text = $"⚠️ {ex.Message}";
-            _rangeItem.Visible = false;
-            _metricsItem.Visible = false;
-            _updatedItem.Visible = false;
+            _popup.SetError(ex.Message);
             _refreshTimer.Interval = RetryRefreshMs;
         }
         finally
         {
             _isLoading = false;
-            _refreshItem.Enabled = true;
         }
     }
 
@@ -189,7 +134,7 @@ internal sealed class TrayAppContext : ApplicationContext
         _refreshTimer.Dispose();
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
-        _menu.Dispose();
+        _popup.Dispose();
         _currentIcon?.Dispose();
         base.ExitThreadCore();
     }
