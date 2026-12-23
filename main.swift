@@ -649,8 +649,8 @@ final class WeatherPopoverViewController: NSViewController {
         effectView.addSubview(backdropView)
 
         // Artistic bold 16pt "Hello World!" + compact spacing + 16pt 😘
-        let titleFont = NSFont(name: "MarkerFelt-Wide", size: 16)
-            ?? NSFont(name: "Noteworthy-Bold", size: 16)
+        let titleFont = NSFont(name: "Noteworthy-Bold", size: 16)
+            ?? NSFont(name: "MarkerFelt-Wide", size: 16)
             ?? NSFont.boldSystemFont(ofSize: 16)
         let emojiFont = NSFont(name: "AppleColorEmoji", size: 16)
             ?? NSFont.systemFont(ofSize: 16)
