@@ -11,7 +11,7 @@ internal sealed class WeatherPopupForm : Form
     private const int DwmwcpRound = 2;
     private const int HorizontalPadding = 18;
     private const int VerticalPadding = 14;
-    private const int PopupWidth = 286;
+    private const int PopupWidth = 232;
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(
@@ -352,14 +352,14 @@ internal sealed class WeatherPopupForm : Form
     private void DrawTitle(Graphics g, ThemePalette palette, ref int y)
     {
         const string title = "Hello World!";
-        const string emoji = " 😄";
+        const string emoji = "😘";
 
         using var brush = new SolidBrush(palette.PrimaryText);
         var titleSize = g.MeasureString(title, _titleFont, new PointF(0, 0), StringFormat.GenericTypographic);
         g.DrawString(title, _titleFont, brush, new PointF(HorizontalPadding, y), StringFormat.GenericTypographic);
 
-        // Place emoji vertically aligned with the 16pt title
-        float emojiX = HorizontalPadding + titleSize.Width + 2f;
+        // Place emoji tightly beside the 16pt title
+        float emojiX = HorizontalPadding + titleSize.Width + 5f;
         float emojiY = y + 3f;
         g.DrawString(emoji, _titleEmojiFont, brush, new PointF(emojiX, emojiY), StringFormat.GenericTypographic);
 

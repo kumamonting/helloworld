@@ -373,7 +373,7 @@ final class WeatherBackdropView: NSView {
 
     private func seedParticles() {
         particles.removeAll()
-        let w = max(bounds.width, 286)
+        let w = max(bounds.width, 228)
         let h = max(bounds.height, 260)
         let kind = weatherVisualKind(for: weatherCode)
         let count: Int
@@ -407,7 +407,7 @@ final class WeatherBackdropView: NSView {
 
     private func stepAnimation() {
         phase += 0.045
-        let w = max(bounds.width, 286)
+        let w = max(bounds.width, 228)
         let h = max(bounds.height, 240)
         let kind = weatherVisualKind(for: weatherCode)
 
@@ -635,7 +635,7 @@ final class WeatherPopoverViewController: NSViewController {
     var onQuit: (() -> Void)?
 
     override func loadView() {
-        let root = NSView(frame: NSRect(x: 0, y: 0, width: 286, height: 240))
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 228, height: 240))
         root.wantsLayer = true
         root.alphaValue = 0.88 // Soft frosted translucency
 
@@ -648,18 +648,23 @@ final class WeatherPopoverViewController: NSViewController {
         backdropView.translatesAutoresizingMaskIntoConstraints = false
         effectView.addSubview(backdropView)
 
-        // Artistic bold 16pt "Hello World!" + 16pt 😄
+        // Artistic bold 16pt "Hello World!" + compact spacing + 16pt 😘
         let titleFont = NSFont(name: "MarkerFelt-Wide", size: 16)
             ?? NSFont(name: "Noteworthy-Bold", size: 16)
             ?? NSFont.boldSystemFont(ofSize: 16)
         let emojiFont = NSFont(name: "AppleColorEmoji", size: 16)
             ?? NSFont.systemFont(ofSize: 16)
+        let spacerFont = NSFont.systemFont(ofSize: 10)
         let attributedTitle = NSMutableAttributedString(
             string: "Hello World!",
             attributes: [.font: titleFont]
         )
         attributedTitle.append(NSAttributedString(
-            string: " 😄",
+            string: " ",
+            attributes: [.font: spacerFont]
+        ))
+        attributedTitle.append(NSAttributedString(
+            string: "😘",
             attributes: [.font: emojiFont]
         ))
         titleLabel.attributedStringValue = attributedTitle
@@ -728,7 +733,7 @@ final class WeatherPopoverViewController: NSViewController {
             stackView.bottomAnchor.constraint(equalTo: backdropView.bottomAnchor),
             stackView.leadingAnchor.constraint(equalTo: backdropView.leadingAnchor),
             stackView.trailingAnchor.constraint(equalTo: backdropView.trailingAnchor),
-            stackView.widthAnchor.constraint(equalToConstant: 286),
+            stackView.widthAnchor.constraint(equalToConstant: 228),
 
             sep1.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -32),
             sep2.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -32),
