@@ -556,9 +556,9 @@ final class HoverActionButton: NSView {
         addSubview(titleLabel)
 
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 28),
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -10),
+            heightAnchor.constraint(equalToConstant: 22),
+            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }
@@ -626,7 +626,7 @@ final class WeatherPopoverViewController: NSViewController {
     private let sep2 = NSBox()
     private let updatedLabel = NSTextField(labelWithString: "")
     private let refreshButton = HoverActionButton(title: "刷新天气")
-    private let quitButton = HoverActionButton(title: "退出 HelloWorld")
+    private let quitButton = HoverActionButton(title: "退出")
 
     private var currentWeatherCode: Int = 0
     private var hasWeather: Bool = false
@@ -714,7 +714,7 @@ final class WeatherPopoverViewController: NSViewController {
         stackView.setCustomSpacing(10, after: sep1)
         stackView.setCustomSpacing(10, after: windLabel)
         stackView.setCustomSpacing(8, after: sep2)
-        stackView.setCustomSpacing(4, after: updatedLabel)
+        stackView.setCustomSpacing(6, after: updatedLabel)
 
         backdropView.addSubview(stackView)
 
@@ -738,8 +738,8 @@ final class WeatherPopoverViewController: NSViewController {
             sep1.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -32),
             sep2.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -32),
             summaryLabel.widthAnchor.constraint(lessThanOrEqualTo: stackView.widthAnchor, constant: -32),
-            refreshButton.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -24),
-            quitButton.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -24)
+            refreshButton.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -32),
+            quitButton.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -32)
         ])
 
         self.view = root
