@@ -15,4 +15,8 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="assets\emoji\*.png" />
+  </ItemGroup>
+
 </Project>

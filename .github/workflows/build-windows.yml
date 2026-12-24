@@ -25,15 +25,48 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Generate AppIcon.ico from AppIcon.png
+      - name: Generate AppIcon.ico and fetch Fluent 3D Emoji assets
         shell: bash
         run: |
           python -m pip install --quiet pillow
           python - << 'EOF'
+          import os, urllib.request, urllib.parse
+          from io import BytesIO
           from PIL import Image
+
           img = Image.open("AppIcon.png").convert("RGBA")
           sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
           img.save("windows/AppIcon.ico", format="ICO", sizes=sizes)
+
+          out_dir = "windows/assets/emoji"
+          os.makedirs(out_dir, exist_ok=True)
+          assets = [
+              ("kiss", "Face blowing a kiss/3D/face_blowing_a_kiss_3d.png"),
+              ("thermometer", "Thermometer/3D/thermometer_3d.png"),
+              ("coat", "Coat/3D/coat_3d.png"),
+              ("droplet", "Droplet/3D/droplet_3d.png"),
+              ("wind", "Dashing away/3D/dashing_away_3d.png"),
+              ("sun", "Sun/3D/sun_3d.png"),
+              ("sun_behind_cloud", "Sun behind cloud/3D/sun_behind_cloud_3d.png"),
+              ("sun_behind_small_cloud", "Sun behind small cloud/3D/sun_behind_small_cloud_3d.png"),
+              ("cloud", "Cloud/3D/cloud_3d.png"),
+              ("fog", "Fog/3D/fog_3d.png"),
+              ("sun_behind_rain_cloud", "Sun behind rain cloud/3D/sun_behind_rain_cloud_3d.png"),
+              ("cloud_with_rain", "Cloud with rain/3D/cloud_with_rain_3d.png"),
+              ("cloud_with_snow", "Cloud with snow/3D/cloud_with_snow_3d.png"),
+              ("snowflake", "Snowflake/3D/snowflake_3d.png"),
+              ("cloud_with_lightning_and_rain", "Cloud with lightning and rain/3D/cloud_with_lightning_and_rain_3d.png"),
+              ("warning", "Warning/3D/warning_3d.png"),
+          ]
+          base = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"
+          for name, rel in assets:
+              url = base + urllib.parse.quote(rel)
+              req = urllib.request.Request(url, headers={"User-Agent": "HelloWorldBuilder/1.0"})
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  data = resp.read()
+              emoji_img = Image.open(BytesIO(data)).convert("RGBA").resize((64, 64), Image.Resampling.LANCZOS)
+              emoji_img.save(os.path.join(out_dir, f"{name}.png"), format="PNG")
+              print(f"Downloaded {name}.png")
           EOF
 
       - name: Publish self-contained single-file EXE

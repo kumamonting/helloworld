@@ -6,4 +6,5 @@ windows/obj/
 windows/publish/
 windows/output/
 windows/AppIcon.ico
+windows/assets/emoji/
 .DS_Store
